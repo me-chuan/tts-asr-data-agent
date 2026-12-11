@@ -1,0 +1,43 @@
+{
+  "policy": {
+    "language": "en",
+    "domain": "amounts",
+    "output_root": "outputs/dots_clean",
+    "sample_rate": 16000,
+    "target_duration_range_sec": [0.3, 8.0],
+    "max_attempts_per_stage": {"tts": 1},
+    "random_seed": 17
+  },
+  "tts_backend": {
+    "type": "dots-tts",
+    "repo_path": "../../dots-tts",
+    "checkpoint": "models/dots.tts-base",
+    "revision": "b5aac65a395e04a60a8dacd4e2f4aadc5ad3dbe1",
+    "max_generate_length": 120
+  },
+  "condition_profiles": [
+    {"profile_id": "clean-amounts", "error_signature": "amount-reading-smoke", "entity_type": "amount"}
+  ],
+  "batch_plan": {"batch_id": "dots-clean-smoke"},
+  "samples": [
+    {
+      "sample_id": "amount-15",
+      "batch_id": "dots-clean-smoke",
+      "language": "en",
+      "domain": "amounts",
+      "text_family_id": "smoke-total",
+      "source_id": "synthetic-smoke-template",
+      "condition_profile_id": "clean-amounts",
+      "speaker_id": "synthetic-reference",
+      "reference_audio": "../../dots-tts/outputs/smoke/source.wav",
+      "reference_transcript": "This is a short audio test.",
+      "tts_backend_id": "dots-tts",
+      "tts_backend_revision": "b5aac65a395e04a60a8dacd4e2f4aadc5ad3dbe1",
+      "semantic_spec": {
+        "entity_type": "amount",
+        "value": {"currency": "USD", "amount": "15.00"},
+        "sentence_template": "The total is {amount}."
+      }
+    }
+  ]
+}

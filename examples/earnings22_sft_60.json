@@ -1,0 +1,66 @@
+{
+  "policy": {
+    "language": "en",
+    "domain": "earnings22_cleaned_aa",
+    "output_root": "outputs/earnings22-sft-60",
+    "target_sample_count": 60,
+    "sample_rate": 16000,
+    "target_duration_range_sec": [2.0, 12.0],
+    "max_attempts_per_stage": {
+      "text": 1,
+      "tts": 2,
+      "clean_audio": 1,
+      "augment": 1,
+      "final_asr": 1
+    },
+    "random_seed": 20261124,
+    "verifier_asr_id": "faster-whisper-tiny.en",
+    "verifier_asr_revision": "local-faster-whisper-tiny.en"
+  },
+  "batch_plan": {
+    "batch_id": "earnings22-cleaned-aa-sft-60",
+    "scenario": "Generate exactly 60 distinct, natural, standalone English utterances for ASR supervised fine-tuning in an earnings-call domain matching Earnings22-Cleaned-AA-chunked. Each utterance should sound like one CFO, CEO, or investor-relations speaker during a quarterly financial results call, contain 12 to 28 words, and use precise finance terminology across the set. Cover revenue, organic growth, gross margin, operating margin, EBITDA, free cash flow, guidance, bookings, ARR, EPS, operating expenses, foreign exchange, constant currency, leverage, liquidity, capital expenditure, working capital, deferred revenue, retention, churn, share repurchases, covenants, impairment, backlog, and pipeline. Include varied spoken forms of percentages, currencies, fiscal quarters, basis points, and financial figures written as words. Use synthetic statements without naming real companies or asserting unverifiable facts. Return one sentence per sample with no headings, speaker labels, lists, stage directions, background sounds, or markdown."
+  },
+  "condition_profiles": [
+    {
+      "profile_id": "earnings22-clean",
+      "error_signature": "earnings_call_financial_terminology",
+      "noise_class": "clean"
+    }
+  ],
+  "planner": {
+    "type": "api",
+    "model": "deepseek-flash",
+    "revision": "api-fusion-2026-11-24",
+    "base_url": "https://your-llm-endpoint.example.com/v1",
+    "api_key_file": "../../ds_api",
+    "temperature": 0.2,
+    "max_tokens": 8192,
+    "timeout_sec": 600,
+    "sample_defaults": {
+      "speaker_id": "wVU-3G_34s8",
+      "reference_audio": "../outputs/yodas-refund-20261121T063134Z/reference.wav",
+      "reference_transcript": "I'm doing very well, thank you. And hello everybody. Everybody, wherever you are."
+    }
+  },
+  "tts_backend": {
+    "type": "dots-tts",
+    "repo_path": "../../dots-tts",
+    "checkpoint": "models/dots.tts-base",
+    "revision": "b5aac65a395e04a60a8dacd4e2f4aadc5ad3dbe1",
+    "max_generate_length": 220,
+    "num_steps": 10,
+    "timeout_sec": 600
+  },
+  "asr_backend": {
+    "type": "command",
+    "command": [
+      "~/.cache/tts-asr-data-agent/whisper-env/bin/python",
+      "-m",
+      "tts_asr_agent.local_models",
+      "asr",
+      "--model",
+      "~/.cache/tts-asr-data-agent/faster-whisper-tiny.en"
+    ]
+  }
+}

@@ -1,0 +1,47 @@
+outputs/
+demo_output/
+build/
+dist/
+*.egg-info/
+UNKNOWN.egg-info/
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+.venv/
+venv/
+
+# secrets / local overrides
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+secrets/
+credentials*
+api_key*
+key.txt
+.claude/settings.local.json
+configs/local.env
+
+# runtime artifacts
+*.log
+*.tmp
+*.db
+*.sqlite3
+*.db-wal
+*.db-shm
+*.sqlite3-wal
+*.sqlite3-shm
+
+# editors / OS
+.DS_Store
+.vscode/
+.idea/
+*.swp
+*.swo

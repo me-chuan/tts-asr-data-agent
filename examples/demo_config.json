@@ -1,0 +1,102 @@
+{
+  "policy": {
+    "language": "en",
+    "domain": "amounts",
+    "output_root": "./demo_output",
+    "target_sample_count": 2,
+    "sample_rate": 16000,
+    "target_duration_range_sec": [0.2, 30.0],
+    "target_asr_id": "target-asr-demo",
+    "target_asr_revision": "snapshot-demo",
+    "verifier_asr_id": "mock-asr",
+    "verifier_asr_revision": "v1",
+    "random_seed": 17,
+    "policy_version": "policy-v1",
+    "max_attempts_per_stage": {
+      "text": 1,
+      "tts": 2,
+      "clean_audio": 1,
+      "augment": 2,
+      "final_asr": 1
+    }
+  },
+  "asr_backend": {
+    "type": "mock",
+    "responses": [
+      "The total is fifteen dollars.", "The total is fifteen dollars.",
+      "The total is forty two dollars.", "The total is forty two dollars."
+    ]
+  },
+  "condition_profiles": [
+    {
+      "profile_id": "amounts-reverb-demo",
+      "error_signature": "fifteen_fifty_confusion",
+      "noise_class": "clean",
+      "speaker_group": "adult-en",
+      "entity_type": "amount",
+      "source_diagnostic_snapshot": "diagnostic-demo-v1",
+      "tagger_version": "manual-v1"
+    }
+  ],
+  "batch_plan": {
+    "batch_id": "demo-batch-001",
+    "policy_version": "policy-v1",
+    "condition_profile_ids": ["amounts-reverb-demo"],
+    "planner_id": "deterministic-v1",
+    "planner_revision": "v1",
+    "diagnostic_snapshot_id": "diagnostic-demo-v1",
+    "rationale": "local smoke test with scripted mock ASR"
+  },
+  "samples": [
+    {
+      "sample_id": "amount-0001",
+      "batch_id": "demo-batch-001",
+      "language": "en",
+      "domain": "amounts",
+      "text_family_id": "amount-family-15",
+      "condition_profile_id": "amounts-reverb-demo",
+      "training_transcript": "The total is $15.",
+      "tts_input": "The total is fifteen dollars.",
+      "speaker_id": "speaker-a",
+      "split": "train",
+      "tts_backend_id": "mock-tts",
+      "tts_backend_revision": "v1",
+      "noise_id": null,
+      "snr_db": null,
+      "rt60_sec": 0.18,
+      "augmentation_seed": 101,
+      "semantic_spec": {
+        "entity_type": "amount",
+        "value": {"currency": "USD", "amount": "15.00"},
+        "accepted_spoken_forms": ["fifteen dollars"],
+        "critical_span": "fifteen dollars",
+        "target_reading": "fifteen dollars"
+      }
+    },
+    {
+      "sample_id": "amount-0002",
+      "batch_id": "demo-batch-001",
+      "language": "en",
+      "domain": "amounts",
+      "text_family_id": "amount-family-42",
+      "condition_profile_id": "amounts-reverb-demo",
+      "training_transcript": "The total is $42.",
+      "tts_input": "The total is forty two dollars.",
+      "speaker_id": "speaker-b",
+      "split": "train",
+      "tts_backend_id": "mock-tts",
+      "tts_backend_revision": "v1",
+      "noise_id": null,
+      "snr_db": null,
+      "rt60_sec": 0.12,
+      "augmentation_seed": 102,
+      "semantic_spec": {
+        "entity_type": "amount",
+        "value": {"currency": "USD", "amount": "42.00"},
+        "accepted_spoken_forms": ["forty two dollars"],
+        "critical_span": "forty two dollars",
+        "target_reading": "forty two dollars"
+      }
+    }
+  ]
+}

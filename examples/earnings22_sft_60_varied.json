@@ -1,0 +1,143 @@
+{
+  "policy": {
+    "language": "en",
+    "domain": "earnings22_cleaned_aa",
+    "output_root": "outputs/earnings22-sft-60-varied",
+    "target_sample_count": 60,
+    "sample_rate": 16000,
+    "target_duration_range_sec": [
+      2.0,
+      12.0
+    ],
+    "max_attempts_per_stage": {
+      "text": 1,
+      "tts": 2,
+      "clean_audio": 1,
+      "augment": 1,
+      "final_asr": 1
+    },
+    "random_seed": 20261124,
+    "verifier_asr_id": "faster-whisper-tiny.en",
+    "verifier_asr_revision": "local-faster-whisper-tiny.en"
+  },
+  "batch_plan": {
+    "batch_id": "earnings22-cleaned-aa-sft-60-varied",
+    "scenario": "Generate exactly 60 distinct, natural, standalone English utterances for ASR supervised fine-tuning in an earnings-call domain matching Earnings22-Cleaned-AA-chunked. Each utterance should sound like one CFO, CEO, or investor-relations speaker during a quarterly financial results call, contain 12 to 28 words, and use precise finance terminology across the set. Cover revenue, organic growth, gross margin, operating margin, EBITDA, free cash flow, guidance, bookings, ARR, EPS, operating expenses, foreign exchange, constant currency, leverage, liquidity, capital expenditure, working capital, deferred revenue, retention, churn, share repurchases, covenants, impairment, backlog, and pipeline. Include varied spoken forms of percentages, currencies, fiscal quarters, basis points, and financial figures written as words. Use synthetic statements without naming real companies or asserting unverifiable facts. Return one sentence per sample with no headings, speaker labels, lists, stage directions, background sounds, or markdown.",
+    "condition_profile_ids": [
+      "earnings-clean",
+      "earnings-light-noise",
+      "earnings-moderate-noise"
+    ]
+  },
+  "condition_profiles": [
+    {
+      "profile_id": "earnings-clean",
+      "error_signature": "earnings_call_clean",
+      "noise_class": "clean"
+    },
+    {
+      "profile_id": "earnings-light-noise",
+      "error_signature": "earnings_call_light_noise",
+      "noise_class": "office_noise",
+      "target_snr_db_range": [
+        15.0,
+        22.0
+      ],
+      "rt60_sec_range": [
+        0.08,
+        0.16
+      ]
+    },
+    {
+      "profile_id": "earnings-moderate-noise",
+      "error_signature": "earnings_call_moderate_noise",
+      "noise_class": "room_noise",
+      "target_snr_db_range": [
+        8.0,
+        14.0
+      ],
+      "rt60_sec_range": [
+        0.16,
+        0.3
+      ]
+    }
+  ],
+  "planner": {
+    "type": "api",
+    "model": "deepseek-flash",
+    "revision": "api-fusion-2026-11-24",
+    "base_url": "https://your-llm-endpoint.example.com/v1",
+    "api_key_file": "../../ds_api",
+    "temperature": 0.1,
+    "max_tokens": 14000,
+    "timeout_sec": 600,
+    "sample_pools": {
+      "references": [
+        {
+          "speaker_id": "A9Egk7K1XUg",
+          "reference_audio": "../assets/earnings22_varied/references/A9Egk7K1XUg.wav",
+          "reference_transcript": "History is replete with lessons for us, and there are countless mysteries for us to solve. Some of these mysteries are recent."
+        },
+        {
+          "speaker_id": "GgTFqvfnjfQ",
+          "reference_audio": "../assets/earnings22_varied/references/GgTFqvfnjfQ.wav",
+          "reference_transcript": "This is where it gets a little complicated, and these may be the various nutrients responsible for bad cholesterol reduction. Let me just touch on two, first fiber, then phytosterols."
+        },
+        {
+          "speaker_id": "DhJxs9ebjgu",
+          "reference_audio": "../assets/earnings22_varied/references/DhJxs9ebjgu.wav",
+          "reference_transcript": "Even though it is kind of a part of a game, but it's not a part of a full game, and it's also not a movie because it's, well, I'm going to 100% demo, I don't really"
+        },
+        {
+          "speaker_id": "FPhdw2CVAxc",
+          "reference_audio": "../assets/earnings22_varied/references/FPhdw2CVAxc.wav",
+          "reference_transcript": "Philo, formerly Tily, is an internet television company currently based in San Francisco, California."
+        },
+        {
+          "speaker_id": "J9o7y_UZA1Y",
+          "reference_audio": "../assets/earnings22_varied/references/J9o7y_UZA1Y.wav",
+          "reference_transcript": "And more recently, the last best place. Montana is the fourth largest in area, the eighth least populous, and the third least densely populated of the 50 US states."
+        },
+        {
+          "speaker_id": "zP0KE1wpTIy",
+          "reference_audio": "../assets/earnings22_varied/references/zP0KE1wpTIy.wav",
+          "reference_transcript": "In the diamond industry, around 1 million precious stones are being digitized to prevent fraud."
+        }
+      ],
+      "noises": [
+        {
+          "noise_id": "office-white",
+          "noise_path": "../assets/earnings22_varied/noises/office-white.wav"
+        },
+        {
+          "noise_id": "room-low",
+          "noise_path": "../assets/earnings22_varied/noises/room-low.wav"
+        },
+        {
+          "noise_id": "broadband",
+          "noise_path": "../assets/earnings22_varied/noises/broadband.wav"
+        }
+      ]
+    }
+  },
+  "tts_backend": {
+    "type": "dots-tts",
+    "repo_path": "../../dots-tts",
+    "checkpoint": "models/dots.tts-base",
+    "revision": "b5aac65a395e04a60a8dacd4e2f4aadc5ad3dbe1",
+    "max_generate_length": 220,
+    "num_steps": 10,
+    "timeout_sec": 600
+  },
+  "asr_backend": {
+    "type": "command",
+    "command": [
+      "~/.cache/tts-asr-data-agent/whisper-env/bin/python",
+      "-m",
+      "tts_asr_agent.local_models",
+      "asr",
+      "--model",
+      "~/.cache/tts-asr-data-agent/faster-whisper-tiny.en"
+    ]
+  }
+}
