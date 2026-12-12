@@ -1,8 +1,13 @@
 # TTS-ASR Data Agent
 
-这是 V2.1 方案的第一阶段可运行实现。它把一个冻结的 `BatchPlan` 送入确定性流水线，生成干声、增强声、质量报告、manifest 和失败记录。
+> **架构版本**：当前设计以 [TTS_ASR_Agent_Design_v3.md](TTS_ASR_Agent_Design_v3.md) 的三层架构为准：
+> **Tier 1** 宏观诊断与实验控制、**Tier 2** 批次交付与异常升级控制器、**Tier 3** 微观生产与双阶段验收。
+> [ARCHITECTURE.md](ARCHITECTURE.md)、[DESIGN.md](DESIGN.md)、[TTS_ASR_Agent_Design_v2.md](TTS_ASR_Agent_Design_v2.md)
+> 与 [GENERATION_ROADMAP.md](GENERATION_ROADMAP.md) 保留为早期实现与复盘记录。
 
-[当前生成架构、流程图与财报批次实例](ARCHITECTURE.md)
+本仓库同时包含 V2.1 可运行流水线（`tts_asr_agent/` CLI）和面向 V3 三层架构的脚本（`scripts/run_round1_minimal.py`、`scripts/vc_tier2_worker.py`、`scripts/prepare_tier2_refs.py` 等）。冻结的 `BatchPlan` 仍可送入确定性流水线，生成干声、增强声、质量报告、manifest 和失败记录。
+
+[早期生成架构、流程图与财报批次实例](ARCHITECTURE.md) · [V3 三层架构设计](TTS_ASR_Agent_Design_v3.md)
 
 ## 安装与移植
 

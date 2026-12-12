@@ -306,3 +306,56 @@ python3 scripts/run_round1_minimal.py --stage hook1 \
 
 当前状态：320 条候选已生成并通过规则；回环作业 `loopback-bram603q` 在 `WaitQuotaGPU`（用户另有 `gt-filter-*` 作业占用 GPU 配额），配额释放后自动开始（约 80 分钟）。
 
+
+### 5.11 架构修复：证据、句长、去重、Prompt（2026-12-11 16:50）
+
+按用户对 run11/run13 数据的诊断，停止 Round 2 后续流程并修复四个根因。run14 的 Tier 2 数据保留在 `outputs/round2_minimal_run14/tier2/`（186/200 合成，465 行，deficit 14），未进入 `gate_auditing`。
+
+**1. 诊断证据不再只有功能词与域外参考句**
+
+- `diagnostics.py`：新增功能词删除判定——`and/the/is/... -> _eps` 占词错误 ≥25% 且 ≥3 次时，`suspected_root_cause` 标为 `unstressed_function_word_deletion`（不再误标 `minimal_pair_or_numeric`）。urgent2024 slice 2 实测：116/431 = 26.9%，判定生效。
+- 新增 `collect_slice_examples()`：计划阶段从 Dev manifest + base predictions + K12 assignments 读取目标切片内的真实样本；snapshot 仍保持 aggregate-only（隐私测试不破）。
+  - `reference_texts` 8 条切片内真实参考句（不再从整个域抽取）；
+  - `error_examples` 5 条真实 `(ref, hyp)`；
+  - `error_contexts` 12 个删除位置前后 2 词上下文；
+  - `target_function_words` / `target_content_words` 分离；
+  - `critical_confusions`：top-200 中的实体/数字/缩写混淆对（最多 10 条）。
+
+**2. 句长锚定切片分布**
+
+`dynamic_word_range(mean_words)`：`min=max(6, 0.55×均值)`，`max=min(30, 1.25×均值)`。urgent2024 均值 18.21 词 → **10–23 词**；prompt 的 `constraints` 和 `validate_candidates` 同步使用，替代写死的 6–12 词。
+
+**3. 降低“一字替换克隆”**
+
+- planner 默认 `temperature=0.75`（`outputs/prompt_planner.json`）；
+- 新增 4-gram 重叠 / 词级 Jaccard > 0.55 的近似去重，planner 生成阶段和规则校验阶段各执行一次；离线 rule fallback 豁免（显式模板兜底）。
+
+**4. Prompt 与回环**
+
+- 重写 system prompt：ASR 纠错角色、`target_phenomenon` 动态承接、每句 2–4 个目标词、显式反模板约束、允许 `?`、长度动态。
+- LLM 原始响应落盘 `prompt_pilot/prompt_responses.jsonl`（含 request、response、prompt_hash、错误），`raw_output_sha256` 写入 planner meta。
+- 回环裁判默认从 `faster-whisper-tiny.en` 换成 `faster-whisper-small.en`，每条记录 `verifier_model`；Tier 2 的 `verifier_asr_id` 也从模型路径推导，不再硬编码 tiny。
+
+**验证**
+
+- 全量测试：331 passed / 1 skipped。
+- 端到端 Hook 1 冒烟（rule planner，免 GPU）：`outputs/arch_check_run3/round1_plan.json`
+  - `error_type=unstressed_function_word_deletion`，`target_phenomenon=function_word_deletion`
+  - `word_range={min:10,max:23,mean:18.21}`
+  - 8 refs / 5 error examples / 12 contexts / 10 critical confusions
+  - 10 条候选全部通过动态词长与规则校验。
+
+**下一步（需要 GPU 配额）**
+
+重新生成 snapshot（不要复用旧 snapshot，否则根因标签仍是旧值），再跑 planner + 回环：
+
+```bash
+python3 scripts/run_round1_minimal.py --stage hook1 \
+  --run-dir outputs/round3_minimal_run1 \
+  --target-samples 200 --prompt-margin 160 \
+  --prompt-planner-kind api --prompt-planner-config outputs/prompt_planner.json \
+  --loopback --loopback-voice-count 3 \
+  --train-anchors outputs/round2_anchors/anchors.jsonl
+```
+
+注意：planner 默认 `max_calls` 已调到 80，`temperature=0.75`；回环 320+ 条候选在 1×K100 上预计 1.5–2 h。当前 `asr-data` 32 卡仍被用户的 `gtr-*` 作业占满。

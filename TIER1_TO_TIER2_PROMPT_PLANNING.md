@@ -66,158 +66,119 @@
 
 ### Step 1 · 证据打包 `collect_evidence`（非 LLM）
 
-实现：[`prompt_planner.py:144`](tts_asr_agent/prompt_planner.py)
+实现：[`prompt_planner.py`](tts_asr_agent/prompt_planner.py)
 
 | 项 | 内容 |
 |---|---|
-| 输入 | snapshot、`slice_id`、Dev manifest |
-| 输出 | `evidence` dict，`sha256 = 1c3b349b…` |
+| 输入 | snapshot、`slice_id`、Dev manifest，以及计划阶段的 `base_predictions` + `k12_assignments` |
+| 输出 | `evidence` dict（`evidence_sha256` 见冻结 plan） |
+
+证据现在同时包含两类信息：
+
+1. **聚合统计**（来自 Tier 1 snapshot）：切片 WER、confusion pairs、目标词；
+2. **切片内真实样本**（计划阶段从 Dev manifest + 预测 + 聚类重新读取，**不写进 snapshot**，snapshot 仍保持 aggregate-only）：
+   - `reference_texts`：目标切片内等距抽取的 8 条真实参考句；
+   - `error_examples`：5 条真实 `(ref, hyp)`；
+   - `error_contexts`：删除型错误的前后 2 词上下文（如 `out of Intel and`）；
+   - `target_function_words` / `target_content_words`：功能词与实词/实体分离；
+   - `critical_confusions`：top-30 中的实体/数字/缩写混淆对；
+   - `word_range`：由切片平均句长动态推导。
 
 ```json
 {
   "language": "en",
   "domain": "urgent2024",
   "target_slice_id": "urgent2024:unknown-unknown:2",
-  "error_type": "minimal_pair_or_numeric",
+  "error_type": "unstressed_function_word_deletion",
+  "target_phenomenon": "function_word_deletion",
   "slice_stats": {"samples": 169, "speaker_count": 169,
                   "reference_words": 3078, "word_errors": 431,
-                  "wer": 0.14002599090318388},
-  "confusion_pairs": [
-    {"reference_token": "and", "hypothesis_token": "_eps", "count": 13, "speaker_count": 12},
-    {"reference_token": "the", "hypothesis_token": "_eps", "count": 12, "speaker_count": 11},
-    "... 共 10 对 ..."
-  ],
+                  "wer": 0.1400, "mean_words": 18.21},
+  "word_range": {"min": 10, "max": 23, "mean": 18.21},
+  "confusion_pairs": [{"reference_token": "and", "hypothesis_token": "_eps", "count": 13}, "..."],
+  "critical_confusions": [{"reference_token": "...", "hypothesis_token": "...", "token_class": "entity"}],
   "target_words": ["and", "the", "is", "it", "i", "of", "to", "you", "in", "or"],
-  "reference_texts": [
-    "The Sunbury generating plant consisted of …",
-    "sucking the life out of Intel and are …",
-    "... 共 8 条 ..."
-  ]
+  "target_function_words": ["and", "the", "is", "it", "i", "of", "to", "you", "in", "or"],
+  "target_content_words": ["..."],
+  "error_examples": [{"ref": "...", "hyp": "...", "word_errors": 3}],
+  "error_contexts": ["out of intel and", "..."],
+  "reference_texts": ["... 目标切片内 8 条 ..."]
 }
 ```
 
-需要注意的两点：
-
-- `reference_texts` **不是** Tier 1 错误切片里的句子，而是从 **Dev manifest 中同域（urgent2024）等距抽样**的 4–30 词句子（`_reference_texts`）。
-- confusion pair 的 token 会先过 `spoken_number()`，`15 → fifteen`，保证后续文本覆盖词一致。
+诊断层同时修正了根因标签：当功能词删除（`and/the/is/... → _eps`）占词错误 ≥25% 且 ≥3 次时，标为 `unstressed_function_word_deletion`，不再落到 `minimal_pair_or_numeric`。
 
 ### Step 2 · 构造 LLM 请求 `_request`（非 LLM）
 
-实现：[`prompt_planner.py:247`](tts_asr_agent/prompt_planner.py)
+实现：[`prompt_planner.py`](tts_asr_agent/prompt_planner.py)
 
-输入：`evidence` + `count=12` +（第 2 批起）`already_generated` +（仅重试时）`previous_violations`。
+输入：`evidence` + `count` +（第 2 批起）`already_generated`（最近 40 句）+ `required_style` +（仅重试时）`previous_violations`。
 
-**System prompt（原文，固定）**：
+**System prompt 要点**：
 
-```
-You write short English utterances for text-to-speech training data. Return only
-JSON of this shape: {"candidates":[{"text":"...","target_phenomenon":
-"minimal_pair_confusion","covered_words":["and","the"],"intent":"..."}]}. Rules:
-6-12 words; natural single-speaker speech; each candidate must naturally contain
-the requested target words; write numbers as spoken words (fifteen, not 15); end
-every candidate with a period and use only letters, spaces, commas, apostrophes
-and periods; no digits, underscores, other symbols, markdown, speaker labels,
-stage directions, or background-sound descriptions; every candidate must be
-unique and structurally varied.
-```
+- 角色是 **ASR 纠错/鲁棒性训练数据**，不是播音腔 TTS 文本；
+- `target_phenomenon` 从输入动态承接（不再硬编码 `minimal_pair_confusion`）；
+- 每句自然包含 **2–4 个**目标词，整批覆盖全部目标词；
+- 长度严格取 `constraints.min_words`–`max_words`（当前切片 10–23）；
+- 允许 `?` 表达疑问句韵律；
+- 禁止 4-gram 复用、禁止替换 1–2 个名词的近似克隆；
+- 数字必须写成英文口语形式。
 
-**User message（第 1 批，原文）**：
+**User message 增补**：`error_examples`、`error_contexts`、`target_function_words`、`target_content_words`、`critical_confusions`、动态 `constraints`。
 
-```json
-{
- "language": "en",
- "domain": "urgent2024",
- "target_slice_id": "urgent2024:unknown-unknown:2",
- "error_type": "minimal_pair_or_numeric",
- "slice_stats": {"samples": 169, "speaker_count": 169, "reference_words": 3078,
-                 "word_errors": 431, "wer": 0.14002599090318388},
- "confusion_pairs": ["... 同 Step 1 ..."],
- "target_words": ["and", "the", "is", "it", "i", "of", "to", "you", "in", "or"],
- "reference_texts": ["... 同 Step 1 ..."],
- "count": 12,
- "constraints": {"min_words": 6, "max_words": 12,
-                 "single_speaker": true, "no_digits": true}
-}
-```
-
-输出：请求体 + `prompt_hash`。四个批次的 hash 可精确复现：
-
-| 批次 | 差异 | prompt_hash |
-|---|---|---|
-| 1 | 无 | `18a35511032b…` |
-| 2 | `already_generated` = 前 12 句，`count=12` | `eed437632d1e…` |
-| 3 | `already_generated` = 最近 20 句，`count=12` | `efaa1481188a…` |
-| 4 | 同上 | `6991d8303c2c…` |
-
-模型参数：`temperature=0.0`、`max_tokens=4096`、`timeout=180s`（`outputs/prompt_planner.json`）。
+模型参数：`temperature=0.75`、`max_tokens=8192`、`timeout=180s`（`outputs/prompt_planner.json`）。
 
 ### Step 3 · LLM 调用（唯一的 LLM 环节）
 
 | 项 | 内容 |
 |---|---|
-| 输入 | 上述 system + user，4 次 HTTP POST |
-| 原始输出 | **未落盘**——只保存了解析后的候选，没有保存模型原始 response |
-| 解析后输出（第 1 批） | 12 条结构化候选 |
-
-第 1 批解析结果：
-
-| candidate | text | covered_words | intent |
-|---|---|---|---|
-| prompt-001 | I think it is in the box or on the shelf. | i, it, is, in, the, or | practice clear function words in a location sentence |
-| prompt-002 | You and I are going to the store for milk. | you, and, i, to, the | practice connected speech with common function words |
-| prompt-003 | The cat is sleeping in the chair by the window. | the, is, in | practice articles and prepositions |
-| prompt-004 | It is the end of the road for you and me. | it, is, the, of, you, and | practice short function words |
-| prompt-005 | I want to know if you are in or out. | i, to, you, in, or | practice clarity for deletion-prone words |
-| prompt-006 | The book is on the table and it is mine. | the, is, and, it | practice repeated function words |
-| prompt-007 | You should take the train or the bus to work. | you, the, or, to | practice alternatives |
-| prompt-008 | I think you and I are in the same boat. | i, you, and, in, the | practice pronoun and preposition clarity |
-| prompt-009 | It is one of the best days of my life. | it, is, of, the | practice function words in an expression |
-| prompt-010 | The teacher said you can sit in the front or back. | the, you, in, or | practice articles and prepositions |
-| prompt-011 | I left the keys and the phone on the table for you. | i, the, and, you | practice connected function words |
-| prompt-012 | It is important to tell the truth to your friends and family. | it, is, to, the, and | practice clear small words |
-
-后续 3 批结构完全相同，只是 `already_generated` 变长；4 批各返回 12 条，合计 48 条。
+| 输入 | 上述 system + user，按 `batch_size` 分批 |
+| 原始输出 | **已落盘**：`prompt_pilot/prompt_responses.jsonl`，每行含 `prompt_hash`、完整 request、原始 response、解析条数/错误 |
+| 冻结 | `prompt_planner.raw_output_path` + `raw_output_sha256` 写入 plan |
+| 去重 | 精确去重 + 4-gram/Jaccard 近似去重（阈值 0.55） |
 
 ### Step 4 · 规则校验（非 LLM）
 
-实现：[`prompt_planner.py:431`](tts_asr_agent/prompt_planner.py)
+实现：[`prompt_planner.py`](tts_asr_agent/prompt_planner.py)
 
 | 检查项 | 失败码 |
 |---|---|
-| `6 ≤ 词数 ≤ 12` | `word_count_out_of_range` |
-| 字符集仅 `A-Za-z ,.'`，无数字/下划线 | `invalid_characters` / `digits_or_underscore` |
+| 动态词数区间（当前 10–23） | `word_count_out_of_range` |
+| 字符集仅 `A-Za-z ,.'?`（允许问号） | `invalid_characters` / `digits_or_underscore` |
 | `covered_words` 必须真实出现在句中 | `covered_word_missing` |
 | `target_words` 并集覆盖 | `target_coverage_missing` |
-| `normalize_text` 后去重 | `duplicate_utterance` |
+| 精确去重 | `duplicate_utterance` |
+| 4-gram 重叠或 Jaccard > 0.55 | `near_duplicate_utterance` |
 | 复用 `TextEditor` / `TextVerifier` 生产钩子 | `text_verifier_rejected` |
-
-输出：`accepted[]` + `rejected[{candidate_id, failures}]`。
 
 ### Step 5 · TTS/ASR 回环（非文本 LLM）
 
-实现：[`prompt_planner.py:483`](tts_asr_agent/prompt_planner.py)
+实现：[`vc_prompt_loopback.py`](scripts/vc_prompt_loopback.py)
 
 | 项 | 内容 |
 |---|---|
-| 输入 | 48 条候选文本，多音色 dots.tts 合成，faster-whisper 转写 |
+| 输入 | planner 候选文本，多音色 dots.tts 合成，faster-whisper 转写 |
+| 裁判模型 | `faster-whisper-small.en`（记录到每行的 `verifier_model`） |
 | 门槛 | `word_accuracy ≥ 0.95`、`2s ≤ duration ≤ 15s` |
-| 输出 | 每条附 `audio_path / audio_sha256 / asr_transcript / word_accuracy / duration_sec / voice` |
-| 本轮结果 | 48 → **36**；剔除 5 条准确率、7 条时长 |
+| 输出 | `audio_path / audio_sha256 / asr_transcript / word_accuracy / duration_sec / voice / verifier_model` |
 
 ### Step 6 · 冻结进 plan（非 LLM）
 
-实现：[`prompt_planner.py:512`](tts_asr_agent/prompt_planner.py)
+实现：[`prompt_planner.py`](tts_asr_agent/prompt_planner.py)
 
 输出 `prompt_plan`，包含可复现链：
 
 ```
-evidence_sha256 = 1c3b349b…
-planner = {kind: api, model: deepseek-flash, revision: api-fusion-2026-11-24,
-           prompt_hashes: [4 个], calls: 4, batch_size: 12}
-candidates[36] = {text, covered_words, intent, sha256,
-                  planner_model, planner_revision, prompt_hash,
-                  loopback: {audio_sha256, word_accuracy, duration_sec, voice}}
-plan_sha256 = 83253f7019f0…   ← run11
+evidence_sha256 = <collect_evidence 输出的哈希>
+planner = {kind, model, revision, temperature: 0.75,
+           prompt_hashes: [...], calls, batch_size,
+           raw_output_path: prompt_pilot/prompt_responses.jsonl,
+           raw_output_sha256: ...}
+candidates = {text, covered_words, intent, sha256,
+              planner_model, planner_revision, prompt_hash,
+              loopback: {audio_sha256, word_accuracy, duration_sec,
+                         voice, verifier_model}}
+plan_sha256 = <冻结计划哈希>
 ```
 
 ### Step 7 · Tier 2 worker 消费（无 LLM）

@@ -48,6 +48,7 @@ class PromptPlannerTests(unittest.TestCase):
         self.assertEqual(evidence['target_words'], ['and', 'the', 'fifteen'])
         self.assertEqual(evidence['target_function_words'], ['and', 'the'])
         self.assertEqual(evidence['target_content_words'], ['fifteen'])
+        self.assertEqual(evidence['critical_confusions'], [])
         self.assertEqual(evidence['target_phenomenon'], 'minimal_pair_confusion')
         self.assertEqual(evidence['word_range'], {'min': 10, 'max': 23, 'mean': 3078 / 169})
         self.assertEqual(len(evidence['reference_texts']), 2)
@@ -104,6 +105,11 @@ class PromptPlannerTests(unittest.TestCase):
         user = json.loads(request['messages'][1]['content'])
         self.assertEqual(user['required_style'], 'polite question')
         self.assertIn('the', user['avoid_repeating_openings'])
+        self.assertEqual((user['constraints']['min_words'], user['constraints']['max_words']),
+                         (10, 23))
+        self.assertEqual(user['constraints']['allow_question_mark'], True)
+        self.assertIn('target_function_words', user)
+        self.assertIn('error_contexts', user)
 
     def test_candidate_dict_round_trip(self):
         from tts_asr_agent.prompt_planner import PromptCandidate

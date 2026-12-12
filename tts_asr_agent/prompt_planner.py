@@ -196,12 +196,19 @@ def collect_evidence(snapshot, target_slice_id, dev_manifest, *, predictions_pat
     target = next((s for s in snapshot.slices if s.slice_id == target_slice_id), None)
     if target is None:
         raise ValueError(f'unknown target slice: {target_slice_id}')
-    pairs = [_as_dict(pair) for pair in query_confusion_pairs(snapshot, target_slice_id, top_k=10)]
+    all_pairs = [_as_dict(pair) for pair in query_confusion_pairs(snapshot, target_slice_id, top_k=200)]
+    pairs = all_pairs[:10]
+    critical_confusions = [pair for pair in all_pairs
+                           if str(pair.get('token_class', 'ordinary')) != 'ordinary'][:10]
     target_words = list(dict.fromkeys(
         spoken_number(str(pair.get('reference_token', '')).strip().casefold())
         for pair in pairs if str(pair.get('reference_token', '')).strip()))
     function_words = [word for word in target_words if word.casefold() in FUNCTION_WORDS]
     content_words = [word for word in target_words if word.casefold() not in FUNCTION_WORDS]
+    for pair in critical_confusions:
+        word = spoken_number(str(pair.get('reference_token', '')).strip().casefold())
+        if word and word not in content_words:
+            content_words.append(word)
     mean_words = target.reference_words / target.sample_count if target.sample_count else None
     low, high = dynamic_word_range(mean_words)
     examples = {}
@@ -227,6 +234,7 @@ def collect_evidence(snapshot, target_slice_id, dev_manifest, *, predictions_pat
         ),
         'word_range': dict(min=low, max=high, mean=mean_words),
         'confusion_pairs': pairs,
+        'critical_confusions': critical_confusions,
         'target_words': target_words,
         'target_function_words': function_words,
         'target_content_words': content_words,
@@ -385,6 +393,7 @@ def _request(evidence, count, violations=(), existing=(), style=None):
         'target_phenomenon': phenomenon,
         'slice_stats': evidence['slice_stats'],
         'confusion_pairs': evidence['confusion_pairs'],
+        'critical_confusions': evidence.get('critical_confusions', []),
         'target_words': evidence['target_words'],
         'target_function_words': evidence.get('target_function_words', []),
         'target_content_words': evidence.get('target_content_words', []),
@@ -478,8 +487,9 @@ class LLMPromptPlanner:
                     if raw_handle is not None:
                         raw_handle.write(json.dumps(dict(
                             call=calls, style=style, prompt_hash=prompt_hash,
-                            request_sha256=prompt_hash, response=response,
-                            error=str(error), parsed=0), ensure_ascii=False) + '\n')
+                            request_sha256=prompt_hash, request=request,
+                            response=response, error=str(error), parsed=0),
+                            ensure_ascii=False) + '\n')
                         raw_handle.flush()
                     time.sleep(max(2.0, sleep_sec))
                     continue
@@ -500,8 +510,9 @@ class LLMPromptPlanner:
                 if raw_handle is not None:
                     raw_handle.write(json.dumps(dict(
                         call=calls, style=style, prompt_hash=prompt_hash,
-                        request_sha256=prompt_hash, response=response,
-                        error=None, parsed=len(batch), added=added), ensure_ascii=False) + '\n')
+                        request_sha256=prompt_hash, request=request,
+                        response=response, error=None, parsed=len(batch), added=added),
+                        ensure_ascii=False) + '\n')
                     raw_handle.flush()
                 if not added:
                     last_error = ValueError('planner returned no new unique/near-distinct candidates')
@@ -650,7 +661,9 @@ def validate_candidates(candidates, evidence, policy: DatasetPolicy, *, word_ran
             failures.append('digits_or_underscore')
         if normalize_text(text) in seen:
             failures.append('duplicate_utterance')
-        elif is_near_duplicate(text, accepted_texts):
+        elif candidate.planner_kind != 'rule' and is_near_duplicate(text, accepted_texts):
+            # The offline rule planner is deliberately template-based; the
+            # near-duplicate guard targets LLM one-word-swap clones.
             failures.append('near_duplicate_utterance')
         if candidate.target_phenomenon not in PHENOMENON_TYPES:
             failures.append('unknown_phenomenon')
