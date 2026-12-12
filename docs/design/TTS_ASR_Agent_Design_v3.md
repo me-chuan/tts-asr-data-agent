@@ -12,11 +12,11 @@
 
 | 既有文档 | 历史角色 | 在 V3 架构中的处置 |
 |---|---|---|
-| [DESIGN.md](DESIGN.md) | 初版总设（受控 Workflow、反自由 ReAct、权威标签） | 核心设计原则保留并升级为 V3 不可变约束 |
-| [TTS_ASR_Agent_Design_v2.md](TTS_ASR_Agent_Design_v2.md) | V2 愿景（真实 ASR 错误驱动、两层架构、A/B/C/D 消融） | 升级为 V3 三层控制架构；细化原欠规格的实验控制器与验收门控 |
-| [ARCHITECTURE.md](ARCHITECTURE.md) | 现网原型实现说明（单次造句 + 串行流水线） | 视作 V3 落地前的 **Baseline 实现记录**，随 Phase 0–3 改造同步更新 |
-| [GENERATION_ROADMAP.md](GENERATION_ROADMAP.md) | 财报 60 条试产复盘与工程补课清单 | 全部问题收编为 V3 的 Tier 2 批次交付控制器与 Phase 1–2 验收门 |
-| [../X-EDIT/ARCHITECTURE.md](../X-EDIT/ARCHITECTURE.md) | 兄弟项目：单条语音交互式编辑 Agent | 明确协同边界：仅将 `dots.tts.edit` / X-EDIT 作为干声后可选算子，不将单样本多轮工具编排引入批量主循环 |
+| [DESIGN.md](../archive/DESIGN.md) | 初版总设（受控 Workflow、反自由 ReAct、权威标签） | 核心设计原则保留并升级为 V3 不可变约束 |
+| [TTS_ASR_Agent_Design_v2.md](../archive/TTS_ASR_Agent_Design_v2.md) | V2 愿景（真实 ASR 错误驱动、两层架构、A/B/C/D 消融） | 升级为 V3 三层控制架构；细化原欠规格的实验控制器与验收门控 |
+| [ARCHITECTURE.md](../archive/ARCHITECTURE.md) | 现网原型实现说明（单次造句 + 串行流水线） | 视作 V3 落地前的 **Baseline 实现记录**，随 Phase 0–3 改造同步更新 |
+| [GENERATION_ROADMAP.md](../archive/GENERATION_ROADMAP.md) | 财报 60 条试产复盘与工程补课清单 | 全部问题收编为 V3 的 Tier 2 批次交付控制器与 Phase 1–2 验收门 |
+| [../X-EDIT/ARCHITECTURE.md](../../../X-EDIT/ARCHITECTURE.md) | 兄弟项目：单条语音交互式编辑 Agent | 明确协同边界：仅将 `dots.tts.edit` / X-EDIT 作为干声后可选算子，不将单样本多轮工具编排引入批量主循环 |
 | [TTS_ASR_Synthetic_Data_Strategy.md](TTS_ASR_Synthetic_Data_Strategy.md) | Step 2 合成数据配方调研与策略手册 | 填充本文第 6 节预留的五大策略插槽，给出面向 Qwen3-ASR-1.7B 与 OpenASR 的数据配方初值与首轮实验矩阵 |
 
 > **外部绑定状态**：第 5 节已基于对 `~/RSI-sure-tagger-base`（`pipeline/` 与 `docs/`）的只读代码核查完成全面回填；所有具体路径、脚本入口、JSONL 字段、防泄漏红线与适配器缺口均已落实，仅个别上游外部仓库源码（如 `sure-tagger` 与 `hf_open_asr` vendor 内部逐行表）标注了待一次性比对的验证点。
@@ -158,7 +158,7 @@ Tier 1 Agent 不直接读写文件或修改配置，仅通过以下版本化只�
 
 #### 3.2.1 平衡部分交叉采样（修复锁步混淆）
 
-废除现网 [planner.py](tts_asr_agent/planner.py) 中各池独立打乱后按 `i % len(pool)` 锁步轮转的做法，改为确定性可复现的**平衡部分交叉分配器（Balanced Partial Crossing）**：
+废除现网 [planner.py](../../tts_asr_agent/planner.py) 中各池独立打乱后按 `i % len(pool)` 锁步轮转的做法，改为确定性可复现的**平衡部分交叉分配器（Balanced Partial Crossing）**：
 
 - 明确因子维度：`speaker_id` × `condition_profile` × `noise_or_channel_asset` × `target_phenomenon`；
 - 在样本量小于全笛卡尔积时，采用分层拉丁方 / 最小碰撞贪心均衡分配，保证：
@@ -276,7 +276,7 @@ stateDiagram-v2
 
 ## 4. 核心数据模型升级清单
 
-相对 V2/现网 [models.py](tts_asr_agent/models.py)，V3 架构新增与升级以下核心数据结构：
+相对 V2/现网 [models.py](../../tts_asr_agent/models.py)，V3 架构新增与升级以下核心数据结构：
 
 | 对象 | 变更类型 | 必须包含的关键字段 |
 |---|---|---|
@@ -359,7 +359,7 @@ stateDiagram-v2
   - **`Diagnostic Split`（供 Tier 1 `sure-tagger` + 错例分析使用）**：在 Phase 1 专门新建冻结快照，从**与 `exp10_dev` 和 `test_all.jsonl` 录音/说话人完全隔离的受控留出子集**构建（例如从 `exp10_dev` 按父录音分层拆出一份固定 `diag` 切分，或从 `supervised` 训练侧留出独立录音/说话人构建 `diag_holdout`），写入 `DatasetPolicy` 并登记进全局划分账本。
 - **解码、归一化与指标契约**：
   - **解码入口与参数**：`pipeline/qwen3_full_gt_decode.py` / `pipeline/qwen3_full_dev_worker.py` 调用 `Qwen3ASRModel.transcribe(..., language="English")`，贪婪解码、BF16、`max_new_tokens=256`、动态批上限 **48 条 / 560 秒音频**；逐卡产出 `rank<N>.jsonl.gz`（`{sample_id, prediction, status: "ok"|"empty"}`）。（注：独立验证 `exp10_dev` 须直接复用解码器 + `rsi_metrics.py` 计分，不要调用硬断言 `Train == Test` 的 `qwen3_full_gt_eval.py` 顶层包装。）
-  - **官方归一化与编辑距离（对齐核查项）**：`pipeline/rsi_metrics.py:13-56` 动态加载 `<OPENASR_ROOT>/exp10/vendor/hf_open_asr` 的 `normalizer.normalizer.EnglishTextNormalizer()`，并使用 **`kaldialign.edit_distance(..., merge_compounds=True)`** 计分。Phase 0–1 须执行一次静态比对，确认本仓 [asr_normalizer.py](tts_asr_agent/asr_normalizer.py) 与上游 `hf_open_asr` 归一化表完全一致，并在对比本地验收分与榜单分时对齐 `merge_compounds=True`。
+  - **官方归一化与编辑距离（对齐核查项）**：`pipeline/rsi_metrics.py:13-56` 动态加载 `<OPENASR_ROOT>/exp10/vendor/hf_open_asr` 的 `normalizer.normalizer.EnglishTextNormalizer()`，并使用 **`kaldialign.edit_distance(..., merge_compounds=True)`** 计分。Phase 0–1 须执行一次静态比对，确认本仓 [asr_normalizer.py](../../tts_asr_agent/asr_normalizer.py) 与上游 `hf_open_asr` 归一化表完全一致，并在对比本地验收分与榜单分时对齐 `merge_compounds=True`。
   - **指标输出格式**：WER 为 **0–1 比例值**（非百分数），输出 `micro_wer`（总编辑数/总参考词数）、`macro_wer`（各域 WER 等权均值）及 `per_dataset / domains[dataset] = {items, units, edits, reference_words, wer}`。
 
 ### 5.4 契约 D：真实训练池、ROVER 与全局防泄漏索引契约

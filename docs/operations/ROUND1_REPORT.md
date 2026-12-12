@@ -43,7 +43,7 @@
 
 ### 2.1 快照
 
-- 快照文件：[diagnostic_snapshot.json](outputs/round1_minimal_run8/diagnostic_snapshot.json)
+- 快照文件：[diagnostic_snapshot.json](../../outputs/round1_minimal_run8/diagnostic_snapshot.json)
 - Snapshot id：`f8f11f7bc7c133e6997ea82face8c247ae31c2e729ed5585d499f77a3b4f1417`
 - 93 个切片、9 个域、含声学聚类（`has_acoustic_clusters: true`）
 - 说话人来源：`metadata group proxy`（74,617 条）——**group/source 只是代理，不是验证过的 speaker**
@@ -98,14 +98,14 @@
 | Guardrail | **passed**，无违规 |
 
 Tier 1 输出：
-- [01_tier1_to_tier2.md](outputs/round1_minimal_run8/handoffs/round1_minimal/01_tier1_to_tier2.md)
-- [01_tier1_to_tier2.json](outputs/round1_minimal_run8/handoffs/round1_minimal/01_tier1_to_tier2.json)
+- [01_tier1_to_tier2.md](../../outputs/round1_minimal_run8/handoffs/round1_minimal/01_tier1_to_tier2.md)
+- [01_tier1_to_tier2.json](../../outputs/round1_minimal_run8/handoffs/round1_minimal/01_tier1_to_tier2.json)
 
 ---
 
 ## 3. Hook 1：计划冻结
 
-冻结计划：[round1_plan.json](outputs/round1_minimal_run8/round1_plan.json)
+冻结计划：[round1_plan.json](../../outputs/round1_minimal_run8/round1_plan.json)
 
 | 字段 | 值 |
 |---|---|
@@ -206,7 +206,7 @@ Tier 1 证据（目标切片/confusion pairs/错误类型/真实参考文本）
 
 ### 4.5 导出
 
-[train.jsonl](outputs/round1_minimal_run8/tier2/train.jsonl) · [train.export_receipt.json](outputs/round1_minimal_run8/tier2/train.export_receipt.json)
+[train.jsonl](../../outputs/round1_minimal_run8/tier2/train.jsonl) · [train.export_receipt.json](../../outputs/round1_minimal_run8/tier2/train.export_receipt.json)
 
 | 指标 | 值 |
 |---|---|
@@ -223,7 +223,7 @@ Tier 1 证据（目标切片/confusion pairs/错误类型/真实参考文本）
 
 ### 4.6 盲审包
 
-- 目录：[blind_audit/](outputs/round1_minimal_run8/tier2/blind_audit/)
+- 目录：[blind_audit/](../../outputs/round1_minimal_run8/tier2/blind_audit/)
 - 15 条盲听音频 + `blind_worksheet.jsonl` + `answer_key.json`
 - 本轮**未做人工盲听评分**，`blind_audit_far = null`
 
@@ -234,7 +234,7 @@ Tier 1 证据（目标切片/confusion pairs/错误类型/真实参考文本）
 
 ### 4.8 Hook 2 输出
 
-[02_tier2_to_training.md](outputs/round1_minimal_run8/handoffs/round1_minimal/02_tier2_to_training.md)
+[02_tier2_to_training.md](../../outputs/round1_minimal_run8/handoffs/round1_minimal/02_tier2_to_training.md)
 
 | 项 | 值 |
 |---|---|
@@ -250,7 +250,7 @@ Tier 1 证据（目标切片/confusion pairs/错误类型/真实参考文本）
 
 ## 5. Tier 3：训练（Hook 3）
 
-[03_training_to_eval.md](outputs/round1_minimal_run8/handoffs/round1_minimal/03_training_to_eval.md)
+[03_training_to_eval.md](../../outputs/round1_minimal_run8/handoffs/round1_minimal/03_training_to_eval.md)
 
 | 项 | 值 |
 |---|---|
@@ -306,7 +306,7 @@ Tier 1 证据（目标切片/confusion pairs/错误类型/真实参考文本）
 
 ### 6.3 晋升判定
 
-[04_round_summary.md](outputs/round1_minimal_run8/handoffs/round1_minimal/04_round_summary.md)
+[04_round_summary.md](../../outputs/round1_minimal_run8/handoffs/round1_minimal/04_round_summary.md)
 
 | 项 | 值 |
 |---|---|
@@ -322,7 +322,7 @@ Tier 1 证据（目标切片/confusion pairs/错误类型/真实参考文本）
 | 活跃 checkpoint | `Qwen3-ASR-1.7B_88cafe55`（Base 保留） |
 | 连续未晋升 | 1 |
 
-SURE 进度表：[sure_progress_table.md](outputs/round1_minimal_run8/sure_progress_table.md)
+SURE 进度表：[sure_progress_table.md](../../outputs/round1_minimal_run8/sure_progress_table.md)
 
 ---
 
@@ -432,6 +432,6 @@ SURE 进度表：[sure_progress_table.md](outputs/round1_minimal_run8/sure_progr
 
 ## 附录 B：真实锚点
 
-- 文件：[real_anchors.jsonl](outputs/round1_minimal_run8/tier2/real_anchors.jsonl)
+- 文件：[real_anchors.jsonl](../../outputs/round1_minimal_run8/tier2/real_anchors.jsonl)
 - 54 条，54 个不同 LibriSpeech speaker（cap=1），全部为整文件 16 kHz WAV，时长 4.6–16.0 s
 - 每个锚点均通过 split registry 的身份校验，未与 Test/Dev holdout 冲突

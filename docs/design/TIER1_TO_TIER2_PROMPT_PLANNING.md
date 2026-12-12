@@ -66,7 +66,7 @@
 
 ### Step 1 · 证据打包 `collect_evidence`（非 LLM）
 
-实现：[`prompt_planner.py`](tts_asr_agent/prompt_planner.py)
+实现：[`prompt_planner.py`](../../tts_asr_agent/prompt_planner.py)
 
 | 项 | 内容 |
 |---|---|
@@ -110,7 +110,7 @@
 
 ### Step 2 · 构造 LLM 请求 `_request`（非 LLM）
 
-实现：[`prompt_planner.py`](tts_asr_agent/prompt_planner.py)
+实现：[`prompt_planner.py`](../../tts_asr_agent/prompt_planner.py)
 
 输入：`evidence` + `count` +（第 2 批起）`already_generated`（最近 40 句）+ `required_style` +（仅重试时）`previous_violations`。
 
@@ -139,7 +139,7 @@
 
 ### Step 4 · 规则校验（非 LLM）
 
-实现：[`prompt_planner.py`](tts_asr_agent/prompt_planner.py)
+实现：[`prompt_planner.py`](../../tts_asr_agent/prompt_planner.py)
 
 | 检查项 | 失败码 |
 |---|---|
@@ -153,7 +153,7 @@
 
 ### Step 5 · TTS/ASR 回环（非文本 LLM）
 
-实现：[`vc_prompt_loopback.py`](scripts/vc_prompt_loopback.py)
+实现：[`vc_prompt_loopback.py`](../../scripts/vc_prompt_loopback.py)
 
 | 项 | 内容 |
 |---|---|
@@ -164,7 +164,7 @@
 
 ### Step 6 · 冻结进 plan（非 LLM）
 
-实现：[`prompt_planner.py`](tts_asr_agent/prompt_planner.py)
+实现：[`prompt_planner.py`](../../tts_asr_agent/prompt_planner.py)
 
 输出 `prompt_plan`，包含可复现链：
 
@@ -183,7 +183,7 @@ plan_sha256 = <冻结计划哈希>
 
 ### Step 7 · Tier 2 worker 消费（无 LLM）
 
-实现：[`scripts/vc_tier2_worker.py:374`](scripts/vc_tier2_worker.py)
+实现：[`scripts/vc_tier2_worker.py:374`](../../scripts/vc_tier2_worker.py)
 
 ```python
 frozen = config.get('dots_prompt_candidates') or []
